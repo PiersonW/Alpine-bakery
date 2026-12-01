@@ -51,7 +51,7 @@ function OrdersCalendar({ orders, selectedDate, onSelectDate }) {
     countsByDate[o.pickup_date] = (countsByDate[o.pickup_date] || 0) + 1;
     if (!namesByDate[o.pickup_date]) namesByDate[o.pickup_date] = new Set();
     (o.items || []).forEach((item) => {
-      if (!item.description || /tax/i.test(item.description)) return;
+      if (!item.description || /tax|^delivery to /i.test(item.description)) return;
       namesByDate[o.pickup_date].add(item.description);
     });
   });
@@ -251,6 +251,9 @@ export default function AdminOrdersPage() {
             >
               {showManualForm ? "Cancel" : "+ Add phone order"}
             </button>
+            <a href="/admin/subscriptions" style={{ color: "var(--snowcap)", fontSize: "0.9rem" }}>
+              Subscriptions
+            </a>
             <a href="/admin" style={{ color: "var(--snowcap)", fontSize: "0.9rem" }}>
               Back to products
             </a>
@@ -338,7 +341,7 @@ export default function AdminOrdersPage() {
                       <div>
                         <div className="name">
                           {order.customer_name ? `${order.customer_name} — ` : ""}
-                          Pickup: {formatPickup(order)}
+                          {order.fulfillment === "delivery" ? "Delivery" : "Pickup"}: {formatPickup(order)}
                         </div>
                         <div className="price" style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
                           {order.customer_email ? (
@@ -376,6 +379,16 @@ export default function AdminOrdersPage() {
                         </button>
                       </div>
                     </div>
+
+                    {order.fulfillment === "delivery" && order.delivery_address ? (
+                      <div className="price">
+                        Deliver to{" "}
+                        <a href={`https://maps.apple.com/?q=${encodeURIComponent(order.delivery_address)}`} target="_blank" rel="noreferrer">
+                          {order.delivery_address}
+                        </a>
+                      </div>
+                    ) : null}
+                    {order.notes ? <div className="price">{order.notes}</div> : null}
 
                     <ul style={{ margin: 0, paddingLeft: "20px" }}>
                       {order.items.map((item, idx) => (

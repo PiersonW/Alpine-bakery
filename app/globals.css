@@ -1055,3 +1055,77 @@ button {
   font-size: 0.98rem;
   white-space: pre-wrap;
 }
+
+/* Subscriptions and delivery */
+.subscribe-link {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--berry);
+  text-decoration: none;
+}
+.subscribe-link:hover {
+  text-decoration: underline;
+}
+.choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 12px;
+}
+.choice-pill {
+  border: 1px solid var(--spruce);
+  background: transparent;
+  color: var(--spruce);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.choice-pill[aria-pressed="true"] {
+  background: var(--spruce);
+  color: var(--snowcap);
+}
+.hint-text {
+  font-size: 0.85rem;
+  color: rgba(38, 55, 42, 0.7);
+  margin: 4px 0 0;
+}
+.ok-text {
+  font-size: 0.85rem;
+  color: #2d6a3e;
+  margin: 6px 0 0;
+}
+.subscribe-page {
+  max-width: 720px;
+  padding-bottom: 72px;
+}
+.subscribe-page .card {
+  margin-top: 20px;
+}
+
+/* Keep the menu on screen on phones now that it has four links. */
+@media (max-width: 520px) {
+  .nav-inner {
+    padding: 12px 16px;
+    gap: 10px;
+  }
+  .brand-logo {
+    max-width: 96px;
+    height: auto;
+  }
+  .nav-links {
+    gap: 10px;
+    font-size: 0.82rem;
+  }
+  /* The logo already goes home. */
+  .nav-home {
+    display: none;
+  }
+  .nav-links a {
+    white-space: nowrap;
+  }
+}

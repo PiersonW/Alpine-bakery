@@ -4,7 +4,7 @@ import { getDb, ensureSchema } from "../../../../lib/db";
 export async function PUT(request, { params }) {
   await ensureSchema();
   const body = await request.json();
-  const { name, description, price_cents, image_url, image_urls, available, category, featured, hidden, options } = body;
+  const { name, description, price_cents, image_url, image_urls, available, category, featured, hidden, options, subscribable } = body;
 
   const db = getDb();
 
@@ -36,7 +36,7 @@ export async function PUT(request, { params }) {
 
   await db.execute({
     sql: `UPDATE products
-          SET name = ?, description = ?, price_cents = ?, image_url = ?, image_urls = ?, available = ?, category = ?, featured = ?, hidden = ?, options = ?
+          SET name = ?, description = ?, price_cents = ?, image_url = ?, image_urls = ?, available = ?, category = ?, featured = ?, hidden = ?, options = ?, subscribable = ?
           WHERE id = ?`,
     args: [
       name,
@@ -49,6 +49,7 @@ export async function PUT(request, { params }) {
       featured ? 1 : 0,
       hidden ? 1 : 0,
       optionsValue,
+      subscribable ? 1 : 0,
       params.id,
     ],
   });

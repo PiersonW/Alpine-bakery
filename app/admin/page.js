@@ -68,6 +68,9 @@ export default function AdminPage() {
             <a href="/admin/orders" style={{ color: "var(--snowcap)", fontSize: "0.9rem" }}>
               Orders
             </a>
+            <a href="/admin/subscriptions" style={{ color: "var(--snowcap)", fontSize: "0.9rem" }}>
+              Subscriptions
+            </a>
             <a href="/" style={{ color: "var(--snowcap)", fontSize: "0.9rem" }}>
               View site
             </a>

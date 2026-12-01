@@ -120,6 +120,11 @@ export default function ProductCard({ product }) {
             {product.available ? "Add to cart" : "Sold out"}
           </button>
         </div>
+        {product.subscribable && product.available ? (
+          <a className="subscribe-link" href={`/subscribe?product=${product.id}`}>
+            Subscribe or give as a gift &rarr;
+          </a>
+        ) : null}
       </div>
     </div>
   );

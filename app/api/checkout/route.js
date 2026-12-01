@@ -2,118 +2,34 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { getDb, ensureSchema } from "../../../lib/db";
 
-const MIN_NOTICE_HOURS = 48;
-const BAKERY_TIME_ZONE = "America/Denver";
-
-// Turns a pickup date + time the customer chose ("2026-11-07", "10:00"),
-// which is Utah local time, into the real moment it happens. The server
-// runs on UTC, so `new Date("2026-11-07T10:00:00")` would wrongly read it
-// as 10:00 UTC (7 hours early in winter, 6 in summer).
-function bakeryLocalToDate(dateStr, timeStr) {
-  const asIfUtc = new Date(`${dateStr}T${timeStr}:00Z`);
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: BAKERY_TIME_ZONE,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    })
-      .formatToParts(asIfUtc)
-      .map((p) => [p.type, p.value])
-  );
-  const utahWallClockAsUtc = Date.UTC(
-    Number(parts.year),
-    Number(parts.month) - 1,
-    Number(parts.day),
-    Number(parts.hour),
-    Number(parts.minute),
-    Number(parts.second)
-  );
-  const offsetMs = utahWallClockAsUtc - asIfUtc.getTime();
-  return new Date(asIfUtc.getTime() - offsetMs);
-}
-
-// Today's date in Utah as "YYYY-MM-DD".
-function bakeryTodayKey() {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: BAKERY_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
+import { checkPickupSlot } from "../../../lib/bakeryTime";
+import { checkDeliveryAddress, DELIVERY_FEE_CENTS } from "../../../lib/delivery";
 
 export async function POST(request) {
   await ensureSchema();
-  const { items, pickup_date, pickup_time } = await request.json();
+  const { items, pickup_date, pickup_time, fulfillment, delivery_address } = await request.json();
+  const isDelivery = fulfillment === "delivery";
 
   if (!items || items.length === 0) {
     return NextResponse.json({ error: "Your cart is empty." }, { status: 400 });
   }
 
-  if (!pickup_date || !/^\d{4}-\d{2}-\d{2}$/.test(pickup_date)) {
-    return NextResponse.json(
-      { error: "Please choose a pickup date." },
-      { status: 400 }
-    );
-  }
-
-  if (!pickup_time || !/^\d{2}:\d{2}$/.test(pickup_time)) {
-    return NextResponse.json(
-      { error: "Please choose a pickup time." },
-      { status: 400 }
-    );
-  }
-
   const db = getDb();
 
-  // Re-check the pickup date server-side -- the date could have been
-  // blocked by the owner after the customer's page loaded.
-  const blockedCheck = await db.execute({
-    sql: "SELECT 1 FROM blocked_dates WHERE date = ?",
-    args: [pickup_date],
-  });
-  if (blockedCheck.rows.length > 0) {
-    return NextResponse.json(
-      { error: "That pickup date just became unavailable. Please pick another." },
-      { status: 400 }
-    );
+  // Re-check the date and time server-side -- never trust the browser for
+  // days off, the 48-hour notice or the owner's current hours.
+  const slotError = await checkPickupSlot(db, pickup_date, pickup_time, isDelivery ? "delivery" : "pickup");
+  if (slotError) {
+    return NextResponse.json({ error: slotError }, { status: 400 });
   }
 
-  if (pickup_date < bakeryTodayKey()) {
-    return NextResponse.json(
-      { error: "That pickup date has already passed. Please pick another." },
-      { status: 400 }
-    );
-  }
-
-  // Enforce the owner's minimum-notice window -- never trust the browser
-  // to have applied this correctly, since the page could be stale or the
-  // request forged entirely.
-  const cutoff = new Date(Date.now() + MIN_NOTICE_HOURS * 60 * 60 * 1000);
-  const chosenDateTime = bakeryLocalToDate(pickup_date, pickup_time);
-  if (chosenDateTime < cutoff) {
-    return NextResponse.json(
-      {
-        error: `Pickup needs at least ${MIN_NOTICE_HOURS} hours' notice. Please pick a later date or time.`,
-      },
-      { status: 400 }
-    );
-  }
-
-  // Re-check the pickup time against the owner's current window -- it
-  // could have changed since the customer's page loaded.
-  const settingsResult = await db.execute("SELECT * FROM settings WHERE id = 1");
-  const settings = settingsResult.rows[0];
-  if (settings && (pickup_time < settings.pickup_start || pickup_time > settings.pickup_end)) {
-    return NextResponse.json(
-      { error: "That pickup time is outside our current hours. Please pick another." },
-      { status: 400 }
-    );
+  let deliveryLabel = null;
+  if (isDelivery) {
+    const check = await checkDeliveryAddress(delivery_address);
+    if (!check.ok) {
+      return NextResponse.json({ error: check.error }, { status: 400 });
+    }
+    deliveryLabel = String(delivery_address).trim().slice(0, 200);
   }
 
   // Cart line items are keyed by "productId" or "productId::choiceValue"
@@ -194,21 +110,38 @@ export async function POST(request) {
     },
   });
 
+  // Delivery isn't taxed when it's listed separately on the receipt.
+  if (isDelivery) {
+    line_items.push({
+      quantity: 1,
+      price_data: {
+        currency: "usd",
+        unit_amount: DELIVERY_FEE_CENTS,
+        product_data: { name: `Delivery to ${deliveryLabel}` },
+      },
+    });
+  }
+
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || request.headers.get("origin");
 
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     line_items,
-    success_url: `${baseUrl}/success?session_id={CHECKOUT_SESSION_ID}&pickup_date=${pickup_date}&pickup_time=${pickup_time}`,
+    success_url: `${baseUrl}/success?session_id={CHECKOUT_SESSION_ID}&pickup_date=${pickup_date}&pickup_time=${pickup_time}${isDelivery ? "&delivery=1" : ""}`,
     cancel_url: `${baseUrl}/cart`,
     // Home-baked goods usually mean local pickup rather than shipping.
     // Switch this on (and add shipping_options) if you ever want to mail orders.
     phone_number_collection: { enabled: true },
-    metadata: { pickup_date, pickup_time },
+    metadata: {
+      pickup_date,
+      pickup_time,
+      fulfillment: isDelivery ? "delivery" : "pickup",
+      delivery_address: deliveryLabel || "",
+    },
     payment_intent_data: {
-      metadata: { pickup_date, pickup_time },
-      description: `Pickup: ${pickup_date} at ${pickup_time}`,
+      metadata: { pickup_date, pickup_time, fulfillment: isDelivery ? "delivery" : "pickup" },
+      description: `${isDelivery ? "Delivery" : "Pickup"}: ${pickup_date} at ${pickup_time}`,
     },
   });
 

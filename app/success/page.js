@@ -20,6 +20,9 @@ function SuccessContent() {
   const searchParams = useSearchParams();
   const pickupDate = searchParams.get("pickup_date");
   const pickupTime = searchParams.get("pickup_time");
+  const kind = searchParams.get("kind");
+  const isDelivery = searchParams.get("delivery") === "1";
+  const word = isDelivery ? "delivery" : "pickup";
 
   useEffect(() => {
     clearCart();
@@ -29,12 +32,34 @@ function SuccessContent() {
   return (
     <div className="container" style={{ padding: "80px 24px", textAlign: "center" }}>
       <h1 style={{ fontFamily: "var(--font-display)", fontSize: "2rem" }}>
-        Order received — thank you!
+        {kind === "ongoing"
+          ? "You're subscribed — thank you!"
+          : kind === "prepaid"
+          ? "All set — thank you!"
+          : "Order received — thank you!"}
       </h1>
+      {kind ? (
+        <p style={{ maxWidth: "52ch", margin: "12px auto 0" }}>
+          {pickupDate ? (
+            <>
+              The first {word} is{" "}
+              <strong>
+                {formatPretty(pickupDate)}
+                {pickupTime ? ` at ${formatPickupTime(pickupTime)}` : ""}
+              </strong>
+              .{" "}
+            </>
+          ) : null}
+          {kind === "ongoing"
+            ? "Your card is charged before each one. To skip, change or cancel, just contact us."
+            : "Every date is on our calendar. We'll reach out if anything needs to change."}{" "}
+          A receipt is on its way to your email from Stripe.
+        </p>
+      ) : (
       <p style={{ maxWidth: "48ch", margin: "12px auto 0" }}>
         {pickupDate ? (
           <>
-            We&rsquo;ll have it ready for pickup on{" "}
+            {isDelivery ? "We'll deliver it on" : <>We&rsquo;ll have it ready for pickup on</>}{" "}
             <strong>
               {formatPretty(pickupDate)}
               {pickupTime ? ` at ${formatPickupTime(pickupTime)}` : ""}
@@ -46,6 +71,7 @@ function SuccessContent() {
         )}{" "}
         A receipt is on its way to your email from Stripe.
       </p>
+      )}
     </div>
   );
 }

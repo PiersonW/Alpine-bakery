@@ -13,8 +13,9 @@ export default function Navbar() {
           <img src="/logo.png" alt="Alpine Bakery" className="brand-logo" />
         </Link>
         <div className="nav-links">
-          <Link href="/">Home</Link>
+          <Link href="/" className="nav-home">Home</Link>
           <Link href="/shop">Full Menu</Link>
+          <Link href="/subscribe">Subscribe</Link>
           <Link href="/cart" className="cart-pill">
             Cart {totalCount > 0 ? `(${totalCount})` : ""}
           </Link>

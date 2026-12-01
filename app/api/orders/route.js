@@ -105,6 +105,9 @@ const EDITABLE = [
   "items",
   "total_cents",
   "status",
+  "fulfillment",
+  "delivery_address",
+  "notes",
 ];
 
 export async function PUT(request) {

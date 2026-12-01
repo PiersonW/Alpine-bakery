@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Navbar from "../../components/Navbar";
 import DatePicker from "../../components/DatePicker";
+import FulfillmentChoice from "../../components/FulfillmentChoice";
 import { useCart } from "../../components/CartContext";
 import { generatePickupTimes, formatPickupTime } from "../../lib/pickupTimes";
 
@@ -37,6 +38,9 @@ export default function CartPage() {
   const [blockedDates, setBlockedDates] = useState(new Set());
   const [pickupDate, setPickupDate] = useState(null);
   const [pickupTime, setPickupTime] = useState("");
+  const [fulfillment, setFulfillment] = useState({ fulfillment: "pickup", address: "", verified: false });
+  const isDelivery = fulfillment.fulfillment === "delivery";
+  const deliveryCents = isDelivery ? 800 : 0;
   const [pickupWindow, setPickupWindow] = useState({
     pickup_start: "08:00",
     pickup_end: "18:00",
@@ -94,13 +98,23 @@ export default function CartPage() {
       setError("Pick a pickup time before checking out.");
       return;
     }
+    if (isDelivery && !fulfillment.verified) {
+      setError("Enter a delivery address within 5 miles of Alpine, or choose pickup.");
+      return;
+    }
     setLoading(true);
     setError("");
     try {
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items, pickup_date: pickupDate, pickup_time: pickupTime }),
+        body: JSON.stringify({
+          items,
+          pickup_date: pickupDate,
+          pickup_time: pickupTime,
+          fulfillment: fulfillment.fulfillment,
+          delivery_address: isDelivery ? fulfillment.address : "",
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -170,10 +184,12 @@ export default function CartPage() {
             ))}
 
             <div className="card" style={{ marginTop: "24px" }}>
-              <h2>Pickup date &amp; time</h2>
+              <h2>Pickup or delivery</h2>
+              <FulfillmentChoice value={fulfillment} onChange={setFulfillment} />
+              <h2 style={{ marginTop: "8px" }}>{isDelivery ? "Delivery" : "Pickup"} date &amp; time</h2>
               <p style={{ fontSize: "0.9rem", color: "rgba(38,55,42,0.7)", marginTop: "-10px" }}>
                 Everything is baked to order, so pick the day and time
-                you&rsquo;d like to swing by and grab it. We need at least
+                {" "}{isDelivery ? "you'd like it delivered" : <>you&rsquo;d like to swing by and grab it</>}. We need at least
                 48 hours&rsquo; notice.
               </p>
               <DatePicker
@@ -186,7 +202,7 @@ export default function CartPage() {
               />
 
               <div className="field" style={{ marginTop: "16px", maxWidth: "220px" }}>
-                <label htmlFor="pickup-time">Pickup time</label>
+                <label htmlFor="pickup-time">{isDelivery ? "Delivery time (about)" : "Pickup time"}</label>
                 <select
                   id="pickup-time"
                   value={pickupTime}
@@ -209,7 +225,7 @@ export default function CartPage() {
 
               {pickupDate && pickupTime ? (
                 <p className="pickup-summary">
-                  Picking up{" "}
+                  {isDelivery ? "Delivering" : "Picking up"}{" "}
                   <strong>
                     {formatPretty(pickupDate)} at {formatPickupTime(pickupTime)}
                   </strong>
@@ -224,11 +240,17 @@ export default function CartPage() {
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.95rem", color: "rgba(38,55,42,0.75)" }}>
                 <span>Sales tax (7%)</span>
-                <span>${((totalCents * 0.07) / 100).toFixed(2)}</span>
+                <span>${(Math.round(totalCents * 0.07) / 100).toFixed(2)}</span>
               </div>
+              {isDelivery ? (
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.95rem", color: "rgba(38,55,42,0.75)" }}>
+                  <span>Delivery</span>
+                  <span>$8.00</span>
+                </div>
+              ) : null}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "6px" }}>
                 <span className="cart-total">
-                  Total: ${((totalCents * 1.07) / 100).toFixed(2)}
+                  Total: ${((totalCents + Math.round(totalCents * 0.07) + deliveryCents) / 100).toFixed(2)}
                 </span>
                 <button
                   className="btn btn-primary"

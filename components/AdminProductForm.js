@@ -60,6 +60,9 @@ export default function AdminProductForm({ initial, onSaved, onCancel }) {
   const [featured, setFeatured] = useState(
     initial ? Boolean(initial.featured) : false
   );
+  const [subscribable, setSubscribable] = useState(
+    initial ? Boolean(initial.subscribable) : false
+  );
   const [hidden, setHidden] = useState(
     initial ? Boolean(initial.hidden) : false
   );
@@ -153,6 +156,7 @@ export default function AdminProductForm({ initial, onSaved, onCancel }) {
       category,
       featured,
       hidden,
+      subscribable,
       options: optionsPayload,
     };
 
@@ -369,6 +373,17 @@ export default function AdminProductForm({ initial, onSaved, onCancel }) {
             onChange={(e) => setHidden(e.target.checked)}
           />
           Hide from menu entirely (e.g. out of season)
+        </label>
+      </div>
+
+      <div className="field">
+        <label className="availability-toggle">
+          <input
+            type="checkbox"
+            checked={subscribable}
+            onChange={(e) => setSubscribable(e.target.checked)}
+          />
+          Offer as a subscription (weekly, every 2 weeks, or every 4 weeks, and as a gift)
         </label>
       </div>
 

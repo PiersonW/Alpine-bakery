@@ -15,6 +15,7 @@ export async function middleware(request) {
     // needs a login. (New Stripe orders arrive through the webhook, which
     // has its own signature check and isn't under /api/orders.)
     pathname.startsWith("/api/orders") ||
+    pathname.startsWith("/api/subscriptions") ||
     (pathname.startsWith("/api/announcements") && request.method !== "GET") ||
     (pathname.startsWith("/api/products") && request.method !== "GET") ||
     (pathname.startsWith("/api/blocked-dates") && request.method !== "GET") ||
@@ -38,5 +39,5 @@ export async function middleware(request) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/api/orders/:path*", "/api/announcements/:path*", "/api/products/:path*", "/api/blocked-dates/:path*", "/api/settings/:path*"],
+  matcher: ["/admin/:path*", "/api/orders/:path*", "/api/subscriptions/:path*", "/api/announcements/:path*", "/api/products/:path*", "/api/blocked-dates/:path*", "/api/settings/:path*"],
 };
